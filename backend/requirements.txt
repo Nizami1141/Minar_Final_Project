@@ -1,0 +1,18 @@
+# Core backend (REST API, database, AI risk summary)
+fastapi
+uvicorn[standard]
+pydantic
+python-dotenv
+google-genai
+pg8000
+
+# Tests
+pytest
+httpx
+
+# Optional: only for the prototype /api/ai/chat and /api/vision routes (placeholder data)
+# torch
+# transformers
+# langchain
+# langchain-openai
+# python-multipart

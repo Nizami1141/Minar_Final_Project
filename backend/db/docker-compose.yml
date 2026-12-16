@@ -1,0 +1,19 @@
+# Local PostgreSQL 16 + PostGIS for the MinaR beta.
+# Start:  docker compose -f backend/db/docker-compose.yml up -d
+# The schema and demo data load automatically on the first start.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: minar-db
+    environment:
+      POSTGRES_DB: minar
+      POSTGRES_USER: minar
+      POSTGRES_PASSWORD: ${MINAR_DB_PASSWORD:-minar_dev_only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - minar-data:/var/lib/postgresql/data
+volumes:
+  minar-data:
