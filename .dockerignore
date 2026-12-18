@@ -1,0 +1,13 @@
+# Keep the frontend build context small and free of secrets.
+.git
+node_modules
+.next
+out
+.env*
+!.env.example
+*.docx
+__MACOSX
+.DS_Store
+.claude
+backend
+docs

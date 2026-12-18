@@ -1,0 +1,10 @@
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.DS_Store
+.env*
+logs
+db/.pgdata
+eval/results*.json
