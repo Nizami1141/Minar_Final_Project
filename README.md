@@ -96,11 +96,22 @@ The evaluation runs the AI summary on 24 fixed areas (`backend/eval/test_areas.j
 - `backend/watchdog.py` runs as a separate process and alerts when `/health` fails 3 times in a row or the database is down for 60 s.
 - API: `GET /api/monitoring/status`, `GET /api/monitoring/alerts`, `GET /api/monitoring/rules`, `POST /api/monitoring/evaluate`, `POST /api/monitoring/samples`.
 
-Set up Telegram: create a bot with @BotFather, add it to the team channel as an admin, put `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `.env` / `.env.local`, then check it:
+Set up Telegram alerts:
+
+1. In Telegram, open @BotFather, send `/newbot` and copy the token into `.env.local`: `TELEGRAM_BOT_TOKEN=...`
+2. Create a channel (or group) for the team, add the bot as an **administrator** and post any message there.
+3. Find the chat id, save it and send a test alert:
 
 ```powershell
-backend\.venv\Scripts\python backend\watchdog.py --test
+backend\.venv\Scripts\python backend\telegram_setup.py
 ```
+
+```powershell
+backend\.venv\Scripts\python backend\telegram_setup.py --save <chat id from the list> --test
+```
+
+For Docker, put the same two values in `.env` (`--env-file .env` with `--save`) and restart with `docker compose up -d`.
+Alerts arrive as `🟡 MinaR · [WARNING] ...`, `🟠 [ALERT]`, `🔴 [CRITICAL]`, and `✅ [RESOLVED]` when the problem is gone.
 
 ## Where things are
 
