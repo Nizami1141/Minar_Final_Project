@@ -1,0 +1,89 @@
+# MinaR — the whole system in Docker: database + backend + watchdog + frontend.
+#
+#   docker compose up --build        then open http://localhost:3000/dashboard
+#   docker compose down              stop (add -v to also delete the database volume)
+#
+# Works without any API keys: AI summaries fall back to the rule-based summary and Telegram alerts are only
+# logged. To add keys, copy .env.example to .env and fill it in; Compose reads .env automatically.
+
+name: minar
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    # The PostGIS image is published for amd64 only; this makes it run on Apple Silicon too (via emulation).
+    platform: linux/amd64
+    environment:
+      POSTGRES_DB: minar
+      POSTGRES_USER: minar
+      POSTGRES_PASSWORD: ${MINAR_DB_PASSWORD:-minar_dev_only}
+    volumes:
+      # Schema and demo data load automatically the first time the volume is empty.
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./backend/db/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - minar-db:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"   # optional: lets you open the database with psql / DBeaver
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U minar -d minar"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://minar:${MINAR_DB_PASSWORD:-minar_dev_only}@db:5432/minar
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      MONITOR_INTERVAL_SECONDS: ${MONITOR_INTERVAL_SECONDS:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TZ: ${TZ:-Asia/Baku}
+    volumes:
+      - minar-logs:/app/logs
+    ports:
+      - "8000:8000"   # API docs: http://localhost:8000/docs
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  watchdog:
+    build: ./backend
+    command: ["python", "watchdog.py"]
+    environment:
+      BACKEND_URL: http://backend:8000
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      WATCHDOG_INTERVAL_SECONDS: ${WATCHDOG_INTERVAL_SECONDS:-30}
+      TZ: ${TZ:-Asia/Baku}
+    healthcheck:
+      disable: true
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_TOMTOM_API_KEY: ${NEXT_PUBLIC_TOMTOM_API_KEY:-}
+        NEXT_PUBLIC_CARTO_API_KEY: ${NEXT_PUBLIC_CARTO_API_KEY:-}
+    environment:
+      BACKEND_URL: http://backend:8000
+      COPERNICUS_CLIENT_ID: ${COPERNICUS_CLIENT_ID:-}
+      COPERNICUS_CLIENT_SECRET: ${COPERNICUS_CLIENT_SECRET:-}
+      ROBOFLOW_API_KEY: ${ROBOFLOW_API_KEY:-}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  minar-db:
+  minar-logs:
